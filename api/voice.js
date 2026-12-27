@@ -49,7 +49,7 @@ function twiml(say, { gather = true, state = null, sms = null } = {}) {
       `<Say language="es-MX" voice="Polly.Mia">No te escuché. ¿Me repites, por favor?</Say>` +
       `<Redirect method="POST">${esc(action)}</Redirect>`;
   } else {
-    inner = (sms ? sms.map(m=>`<Sms to="whatsapp:+525542754631" from="whatsapp:+17372508034">${esc(m)}</Sms>`).join('') : '') + sayXml + '<Hangup/>';
+    inner = (sms ? sms.map(m=>`<Sms to="+525542754631" from="+17372508034">${esc(m)}</Sms><Sms to="whatsapp:+525542754631" from="whatsapp:+17372508034">${esc(m)}</Sms>`).join('') : '') + sayXml + '<Hangup/>';
   }
   return `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 }
