@@ -43,7 +43,7 @@ function twiml(say, { gather = true, state = null } = {}) {
   const sayXml = `<Say language="es-MX" voice="Polly.Mia">${esc(say)}</Say>`;
   let inner;
   if (gather) {
-    const action = state ? `/api/voice?s=${encodeState(state)}` : '/api/voice';
+    const action = state ? `https://dental-voice-demo-ten.vercel.app/api/voice?s=${encodeState(state)}` : 'https://dental-voice-demo-ten.vercel.app/api/voice';
     inner =
       `<Gather input="speech" language="es-MX" speechTimeout="auto" action="${esc(action)}" method="POST">${sayXml}</Gather>` +
       `<Say language="es-MX" voice="Polly.Mia">No te escuché. ¿Me repites, por favor?</Say>` +
