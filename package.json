@@ -1,0 +1,1 @@
+{"description":"Demo ficticia de recepcionista telefónica dental en español para Twilio, lista para Vercel","engines":{"node":">=18"},"name":"dental-voice-demo","private":true,"scripts":{"dev":"node scripts/local-server.js","test":"node test.js"},"version":"1.0.0"}
