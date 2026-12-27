@@ -49,7 +49,7 @@ function twiml(say, { gather = true, state = null, sms = null } = {}) {
       `<Say language="es-MX" voice="Polly.Mia">No te escuché. ¿Me repites, por favor?</Say>` +
       `<Redirect method="POST">${esc(action)}</Redirect>`;
   } else {
-    inner = (sms ? `<Sms to="+525542754631" from="+17372508034">${esc(sms)}</Sms>` : '') + sayXml + '<Hangup/>';
+    inner = (sms ? sms.map(m=>`<Sms to="whatsapp:+525542754631" from="whatsapp:+17372508034">${esc(m)}</Sms>`).join('') : '') + sayXml + '<Hangup/>';
   }
   return `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 }
@@ -70,7 +70,7 @@ function handleVoice(params, stateRaw) {
 
   if (out.summary) {
     // Agenda automática ficticia: confirm and end the call.
-    const summaryUrl = `https://dental-voice-demo-ten.vercel.app/api/summary?s=${encodeState(out.state)}`; return twiml(out.say, { gather: false, sms: `Confirmación demo: ${out.say} Resumen para la clínica: ${summaryUrl}` });
+    const summaryUrl = `https://dental-voice-demo-ten.vercel.app/api/summary?s=${encodeState(out.state)}`; return twiml(out.say, { gather: false, sms: [`✅ *Cita confirmada*\n\n${out.say}`, `🦷 *Nueva cita para la clínica*\n\nPaciente: ${out.state.appointment.patientName}\nServicio: ${out.summary.service}\nPrecio informado: $${out.summary.priceMxn} MXN\nDía: ${out.summary.preferredDay}\nHora: ${out.summary.preferredTime}\nTeléfono: ${out.summary.phone}\n\nResumen completo: ${summaryUrl}`] });
   }
   if (/911/.test(out.say) && /urgencia/i.test(out.say)) {
     return twiml(out.say, { gather: false });
