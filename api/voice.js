@@ -39,7 +39,7 @@ function decodeState(raw) {
   return state;
 }
 
-function twiml(say, { gather = true, state = null } = {}) {
+function twiml(say, { gather = true, state = null, sms = null } = {}) {
   const sayXml = `<Say language="es-MX" voice="Polly.Mia">${esc(say)}</Say>`;
   let inner;
   if (gather) {
@@ -49,7 +49,7 @@ function twiml(say, { gather = true, state = null } = {}) {
       `<Say language="es-MX" voice="Polly.Mia">No te escuché. ¿Me repites, por favor?</Say>` +
       `<Redirect method="POST">${esc(action)}</Redirect>`;
   } else {
-    inner = sayXml + '<Hangup/>';
+    inner = (sms ? `<Sms to="+525542754631" from="+17372508034">${esc(sms)}</Sms>` : '') + sayXml + '<Hangup/>';
   }
   return `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 }
@@ -70,7 +70,7 @@ function handleVoice(params, stateRaw) {
 
   if (out.summary) {
     // Agenda automática ficticia: confirm and end the call.
-    return twiml(out.say, { gather: false });
+    const summaryUrl = `https://dental-voice-demo-ten.vercel.app/api/summary?s=${encodeState(out.state)}`; return twiml(out.say, { gather: false, sms: `Confirmación demo: ${out.say} Resumen para la clínica: ${summaryUrl}` });
   }
   if (/911/.test(out.say) && /urgencia/i.test(out.say)) {
     return twiml(out.say, { gather: false });
