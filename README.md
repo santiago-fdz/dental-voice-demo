@@ -49,3 +49,10 @@ curl -s -X POST localhost:8790/api/voice \
 - No valida la firma `X-Twilio-Signature`. Antes de pacientes reales:
   validar firma, agenda real con bloqueo de horarios, aviso de
   grabación y datos mínimos según privacidad.
+
+## Agenda, firma y WhatsApp (2026-12-29)
+- Agenda sin empalmes con candados por bloque de 15 min, reagenda y cancela por celular. Persistente si en Vercel hay `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (o `KV_REST_API_URL`/`KV_REST_API_TOKEN`); sin eso usa memoria del proceso, suficiente para demo en una instancia caliente, no para producción.
+- Sesión por CallSid en servidor: nombre/teléfono ya no viajan en la URL. Resumen por id de cita.
+- Firma Twilio: se valida `X-Twilio-Signature` si `TWILIO_AUTH_TOKEN` está en env de Vercel. Sin token no se puede validar.
+- SMS al paciente capturado y resumen a `CLINIC_SMS_NUMBER`. WhatsApp solo si `WHATSAPP_FROM` (sender verificado) + `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` están en env; si no, cae a SMS y no se promete WhatsApp.
+- `GET /api/voice` reporta agendaPersistent, signatureValidation y whatsappConfigured.
