@@ -56,3 +56,29 @@ curl -s -X POST localhost:8790/api/voice \
 - Firma Twilio: se valida `X-Twilio-Signature` si `TWILIO_AUTH_TOKEN` está en env de Vercel. Sin token no se puede validar.
 - SMS al paciente capturado y resumen a `CLINIC_SMS_NUMBER`. WhatsApp solo si `WHATSAPP_FROM` (sender verificado) + `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` están en env; si no, cae a SMS y no se promete WhatsApp.
 - `GET /api/voice` reporta agendaPersistent, signatureValidation y whatsappConfigured.
+
+## WhatsApp: rutas oficiales (2026-12-29 noche)
+- Código listo en `lib/whatsapp.js` + webhook entrante `api/whatsapp.js`
+  (CONFIRMAR / REAGENDAR / CANCELAR en dos pasos). Si el proveedor no
+  acepta, la confirmación cae a SMS. No prometer WhatsApp hasta ver un
+  mensaje real recibido.
+- Ruta demo hoy, Twilio Sandbox: activar en consola Twilio legacy
+  Messaging > Try WhatsApp, el tester manda `join <codigo>` por WhatsApp
+  al +1 415 523 8886 (no al número de voz +1 737-250-8034), sesión 3
+  días. En Vercel: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
+  `WHATSAPP_FROM=+14155238886`. Webhook entrante sandbox:
+  `https://dental-voice-demo-ten.vercel.app/api/whatsapp`.
+- Ruta producción Twilio: cuenta pagada (trial no registra sender),
+  Messaging > Senders > WhatsApp Senders > Create new sender, número no
+  registrado en WhatsApp que reciba código, Continue with Facebook,
+  portfolio Meta + WABA, nombre visible. Fuera de ventana 24h exige
+  plantilla aprobada: `WHATSAPP_CONTENT_SID` en Vercel.
+- Ruta alternativa Meta Cloud API directa: app Meta con caso WhatsApp,
+  número de prueba gratis para testers agregados o número propio
+  registrado, token de system user y plantilla utility aprobada. En
+  Vercel: `WHATSAPP_PROVIDER=meta`, `META_WHATSAPP_TOKEN`,
+  `META_WHATSAPP_PHONE_NUMBER_ID`, opcional
+  `META_WHATSAPP_TEMPLATE`/`META_WHATSAPP_TEMPLATE_LANG=es_MX` y
+  `META_WHATSAPP_VERIFY_TOKEN` para el webhook.
+- `GET /api/voice` y `GET /api/whatsapp` reportan whatsappConfigured,
+  whatsappProvider y whatsappMode sin exponer secretos.

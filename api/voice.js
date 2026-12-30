@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { reply, emptyState, CLINIC } = require('../lib/agent');
 const agenda = require('../lib/agenda');
+const waLib = require('../lib/whatsapp');
 const CLINIC_SMS = process.env.CLINIC_SMS_NUMBER || '+525542754631';
 const FROM_SMS = process.env.TWILIO_SMS_FROM || '+17372508034';
 const BASE = process.env.PUBLIC_BASE_URL || 'https://dental-voice-demo-ten.vercel.app';
@@ -28,16 +29,6 @@ function twiml(say, { gather = true, sms = null } = {}) {
     : (sms ? sms.map(m => `<Sms to="${esc(m.to)}" from="${esc(FROM_SMS)}">${esc(m.body)}</Sms>`).join('') : '') + sayXml + '<Hangup/>';
   return `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 }
-async function sendWhatsApp(to, body) {
-  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: token, WHATSAPP_FROM: from } = process.env;
-  if (!sid || !token || !from) return false;
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-    method: 'POST',
-    headers: { authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ From: `whatsapp:${from}`, To: `whatsapp:${to}`, Body: body }),
-  });
-  return r.ok;
-}
 async function handleVoice(params) {
   const speech = String(params.SpeechResult || '').trim();
   const callSid = params.CallSid || 'anon';
@@ -54,9 +45,11 @@ async function handleVoice(params) {
     const body = `${verb} en ${CLINIC.name}. ${out.summary.service}, ${out.summary.preferredDay} ${out.summary.preferredTime}, precio informado $${out.summary.priceMxn} MXN. Para reagendar o cancelar llama a la clínica.`;
     const summaryUrl = out.appt ? `${BASE}/api/summary?id=${out.appt.id}` : BASE;
     const clinicBody = `${verb} voz IA. Paciente ${out.state.appointment.patientName}, ${out.summary.service}, ${out.summary.preferredDay} ${out.summary.preferredTime}, tel ${out.summary.phone}. Resumen ${summaryUrl}`;
-    // WhatsApp solo con sender verificado; si no, SMS (no prometer WhatsApp).
-    const wa = await sendWhatsApp(patient, body).catch(() => false);
-    const sms = wa ? [{ to: CLINIC_SMS, body: clinicBody }] : [{ to: patient, body }, { to: CLINIC_SMS, body: clinicBody }];
+    // WhatsApp solo si proveedor acepta (sandbox tras join, sender
+    // registrado o Meta Cloud API); si no acepta, SMS al paciente.
+    const vars = { '1': out.state.appointment.patientName || '', '2': out.summary.service, '3': out.summary.preferredDay, '4': out.summary.preferredTime, '5': String(out.summary.priceMxn) };
+    const wa = await waLib.sendWhatsApp(patient, body + ' Responde CONFIRMAR por WhatsApp.', vars).catch(() => ({ ok: false }));
+    const sms = wa.ok ? [{ to: CLINIC_SMS, body: clinicBody }] : [{ to: patient, body }, { to: CLINIC_SMS, body: clinicBody }];
     return twiml(out.say, { gather: false, sms });
   }
   if (/911/.test(out.say) && /urgencia/i.test(out.say)) return twiml(out.say, { gather: false });
@@ -70,7 +63,7 @@ async function readBody(req) {
   return raw ? Object.fromEntries(new URLSearchParams(raw)) : {};
 }
 module.exports = async function handler(req, res) {
-  if (req.method === 'GET') { res.statusCode = 200; res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, clinic: CLINIC.name, demo: true, agendaPersistent: agenda.persistent(), signatureValidation: Boolean(process.env.TWILIO_AUTH_TOKEN), whatsappConfigured: Boolean(process.env.WHATSAPP_FROM) })); }
+  if (req.method === 'GET') { res.statusCode = 200; res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, clinic: CLINIC.name, demo: true, agendaPersistent: agenda.persistent(), signatureValidation: Boolean(process.env.TWILIO_AUTH_TOKEN), whatsappConfigured: waLib.configured(), whatsappProvider: waLib.provider(), whatsappMode: waLib.mode() })); }
   if (req.method !== 'POST') { res.statusCode = 405; return res.end('method not allowed'); }
   const params = await readBody(req).catch(() => ({}));
   if (!validSignature(req, params)) { res.statusCode = 403; return res.end('invalid signature'); }

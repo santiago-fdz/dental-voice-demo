@@ -141,5 +141,39 @@ function actionOf(xml) {
   assert.strictEqual(h2.validSignature({ url: '/api/voice', headers: { 'x-twilio-signature': 'bad' } }, params), false);
   delete process.env.TWILIO_AUTH_TOKEN;
 
-  console.log('12/12 PASS');
+  
+  // 12. WhatsApp Twilio sandbox: provider accepts -> ok, mode sandbox.
+  process.env.TWILIO_ACCOUNT_SID='ACtest'; process.env.TWILIO_AUTH_TOKEN='test-token'; process.env.WHATSAPP_FROM='+14155238886'; delete process.env.WHATSAPP_PROVIDER; delete process.env.WHATSAPP_CONTENT_SID;
+  const calls=[];
+  global.fetch=async(url,opts)=>{calls.push([url,opts]); return {ok:true,json:async()=>({sid:'SMtest',status:'queued'})};};
+  delete require.cache[require.resolve('./lib/whatsapp')];
+  const waLib=require('./lib/whatsapp');
+  let sent=await waLib.sendWhatsApp('+525512345678','Cita confirmada',{'1':'Ana'});
+  assert.strictEqual(sent.ok,true); assert.strictEqual(sent.mode,'twilio-sandbox');
+  assert.match(String(calls[0][1].body),/From=whatsapp%3A%2B14155238886/);
+  assert.match(String(calls[0][1].body),/To=whatsapp%3A%2B525512345678/);
+
+  // 13. WhatsApp Meta Cloud API template route.
+  process.env.WHATSAPP_PROVIDER='meta'; process.env.META_WHATSAPP_TOKEN='meta-test'; process.env.META_WHATSAPP_PHONE_NUMBER_ID='12345'; process.env.META_WHATSAPP_TEMPLATE='cita_confirmada';
+  calls.length=0; global.fetch=async(url,opts)=>{calls.push([url,opts]); return {ok:true,json:async()=>({messages:[{id:'wamid.test'}]})};};
+  delete require.cache[require.resolve('./lib/whatsapp')];
+  const waMeta=require('./lib/whatsapp');
+  sent=await waMeta.sendWhatsApp('+525512345678','ignored',{'1':'Ana','2':'limpieza'});
+  assert.strictEqual(sent.ok,true); assert.strictEqual(sent.provider,'meta');
+  assert.match(calls[0][0],/graph\.facebook\.com\/v23\.0\/12345\/messages/);
+  assert.match(calls[0][1].body,/cita_confirmada/);
+
+  // 14. Inbound WhatsApp commands use agenda by last 10 digits (MX 521...).
+  delete process.env.WHATSAPP_PROVIDER; delete process.env.META_WHATSAPP_TEMPLATE;
+  const agenda=require('./lib/agenda');
+  await agenda.book({phone:'5512345678',patientName:'Ana López',serviceId:'limpieza',serviceName:'limpieza dental',priceMxn:800,durationMin:45,dateISO:'2027-01-08',dayLabel:'viernes 8 de enero',time:'11:00'});
+  const waHook=require('./api/whatsapp');
+  let ans=await waHook.handleInbound('whatsapp:+5215512345678','CONFIRMAR');
+  assert.match(ans,/sigue confirmada/);
+  ans=await waHook.handleInbound('whatsapp:+5215512345678','CANCELAR');
+  assert.match(ans,/CANCELAR SI/);
+  ans=await waHook.handleInbound('whatsapp:+5215512345678','CANCELAR SI');
+  assert.match(ans,/cancelé tu cita/);
+  for (const k of ['TWILIO_ACCOUNT_SID','TWILIO_AUTH_TOKEN','WHATSAPP_FROM','META_WHATSAPP_TOKEN','META_WHATSAPP_PHONE_NUMBER_ID']) delete process.env[k];
+  console.log('15/15 PASS');
 })().catch((e) => { console.error(e); process.exit(1); });
